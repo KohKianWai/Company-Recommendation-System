@@ -37,7 +37,7 @@ def parse_event(body: bytes) -> CompanyUpserted | CompanyStruckOff:
     if not isinstance(event, dict):
         raise InvalidEvent("message is not a JSON object")
 
-    registration_number = _parse_registration_number(event.get("registrationNumber"))
+    registration_number = parse_registration_number(event.get("registrationNumber"))
     updated_at = _parse_updated_at(event.get("updatedAt"))
 
     match event.get("type"):
@@ -66,7 +66,7 @@ def _parse_upsert(registration_number: str, updated_at: datetime, data: Any) -> 
     )
 
 
-def _parse_registration_number(value: Any) -> str:
+def parse_registration_number(value: Any) -> str:
     # Integers are rejected on purpose. Padding 1756 to SYN-001756 looks tempting, but those
     # events carry junk ("X", "Trading") that would overwrite a real company.
     if not isinstance(value, str):
