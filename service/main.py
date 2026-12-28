@@ -1,4 +1,4 @@
-"""The HTTP service the portal calls to fill its "Similar companies" panel."""
+"""The HTTP service the portal calls for a company's page, its "Similar companies" panel and search."""
 
 import logging
 import os
@@ -9,22 +9,32 @@ import uvicorn
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from consumer.events import InvalidEvent, parse_registration_number
-from service.search import TIMEOUT_SECONDS, find_similar
+from consumer.events import parse_registration_number
+from service.search import TIMEOUT_SECONDS, find_company, find_similar, search_companies
 
 POSTGRES_PORT = os.environ.get("POSTGRES_PORT", "5432")
 DATABASE_URL = os.environ.get("DATABASE_URL", f"postgresql://postgres:postgres@127.0.0.1:{POSTGRES_PORT}/companies")
-DATABASE_ERRORS = (OSError, asyncpg.PostgresError, asyncpg.InterfaceError) 
-
-logger = logging.getLogger("service")
 
 
 class Company(BaseModel):
-    """What the portal needs to draw one card."""
+    """What the portal needs to draw one card or search result."""
     registration_number: str
     company_name: str
     industry: str | None
     state: str | None
+
+
+class CompanyDetails(BaseModel):
+    """What the portal needs to draw the top of a company's page.
+
+    The name is null if all we have received is a strike-off.
+    """
+    registration_number: str
+    company_name: str | None
+    nature_of_business: str | None
+    industry: str | None
+    state: str | None
+    struck_off: bool
 
 
 @asynccontextmanager
@@ -37,20 +47,28 @@ async def lifespan(app: FastAPI):
         yield
 
 
-app = FastAPI(title="Similar companies", lifespan=lifespan)
+app = FastAPI(title="OneCredit companies", lifespan=lifespan)
+
+
+@app.get("/companies")
+async def search(search: str = "") -> list[Company]:
+    """Return up to eight companies whose name contains the text."""
+    return [Company(**company) for company in await search_companies(app.state.pool, search)]
+
+
+@app.get("/companies/{registration_number}")
+async def company_details(registration_number: str) -> CompanyDetails:
+    """Return one company, including struck-off ones."""
+    company = await find_company(app.state.pool, parse_registration_number(registration_number))
+    if company is None:
+        raise HTTPException(404, "Company not found")
+    return CompanyDetails(**company)
 
 
 @app.get("/companies/{registration_number}/similar")
 async def similar_companies(registration_number: str) -> list[Company]:
     """Return up to four similar companies, most similar first."""
-    try:
-        number = parse_registration_number(registration_number)
-        companies = await find_similar(app.state.pool, number)
-    except InvalidEvent as error:
-        raise HTTPException(400, "Expected SYN- followed by 6 digits") from error
-    except DATABASE_ERRORS as error:
-        logger.exception("could not query Postgres")
-        raise HTTPException(503, "Recommendations are unavailable right now") from error
+    companies = await find_similar(app.state.pool, parse_registration_number(registration_number))
     if companies is None:
         raise HTTPException(404, "Company not found")
     return [Company(**company) for company in companies]
