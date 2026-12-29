@@ -149,6 +149,38 @@ http://localhost:15672 (user `guest`, password `guest`). If those ports are take
 
 Add whatever else you need (`uv add` for libraries).
 
+## Running the consumer
+
+After `just setup` and `just up`:
+
+```bash
+just publish    # put the feed on the queue
+just consume    # store the companies in Postgres; stop it with Ctrl+C
+```
+
+## Running the service
+
+With `just up` running and the companies stored:
+
+```bash
+just serve      # http://127.0.0.1:8000; stop it with Ctrl+C
+```
+
+Interactive API docs are at http://127.0.0.1:8000/docs. Set `SERVICE_PORT` to use another port.
+
+## Running the portal
+
+`frontend/` is a small React version of the portal in the mock above. It is optional: the consumer and service don't
+need it. It needs [Node](https://nodejs.org/) 24. With `just serve` running, in another terminal:
+
+```bash
+just setup-web  # install its dependencies, once
+just web        # http://127.0.0.1:5173; stop it with Ctrl+C
+```
+
+Search for a company, or open http://127.0.0.1:5173/companies/SYN-001550 to see the page in the mock. It follows
+`SERVICE_PORT` if you changed it.
+
 ## How to submit
 
 1. Click **Use this template** → **Create a new repository**, and make it **public**. Any name is fine.
