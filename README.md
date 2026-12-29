@@ -181,6 +181,24 @@ just web        # http://127.0.0.1:5173; stop it with Ctrl+C
 Search for a company, or open http://127.0.0.1:5173/companies/SYN-001550 to see the page in the mock. It follows
 `SERVICE_PORT` if you changed it.
 
+## Running the tests
+
+After `just setup`:
+
+```bash
+just test       # unit tests: message parsing and the API; no Docker needed
+just up         # start Postgres, which the next command needs
+just test-db    # database tests: event ordering, similarity ranking and name search
+```
+
+The database tests use their own `companies_test` database, so they don't touch the companies you have stored.
+
+To check the portal's types and that it builds, after `just setup-web`:
+
+```bash
+just test-web
+```
+
 ## How to submit
 
 1. Click **Use this template** → **Create a new repository**, and make it **public**. Any name is fine.
